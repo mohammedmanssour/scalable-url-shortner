@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/SentimensRG/ctx/mergectx"
 	"github.com/go-chi/chi/middleware"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
@@ -14,7 +15,8 @@ import (
 func WithContext(ctx context.Context) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			next.ServeHTTP(w, r.WithContext(ctx))
+			merged := mergectx.Join(r.Context(), ctx)
+			next.ServeHTTP(w, r.WithContext(merged))
 		})
 	}
 }
@@ -38,8 +40,12 @@ func Router(ctx context.Context) *chi.Mux {
 	router.Use(middleware.Recoverer)
 	router.Use(middleware.RealIP)
 	router.Use(middleware.AllowContentEncoding("application/json"))
-	router.Use(middleware.CleanPath)
 	router.Use(middleware.RedirectSlashes)
+
+	router.Get("/message", func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(10 * time.Second)
+		_, _ = w.Write([]byte("Message"))
+	})
 
 	return router
 }

@@ -3,6 +3,7 @@ module mohammedmanssour.me/tinyurl
 go 1.24.4
 
 require (
+	github.com/SentimensRG/ctx v0.0.0-20180729130232-0bfd988c655d // indirect
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
 	github.com/go-chi/chi v1.5.5 // indirect
 	github.com/go-chi/chi/v5 v5.2.2 // indirect
