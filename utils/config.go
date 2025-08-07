@@ -1,6 +1,15 @@
 package utils
 
-import "github.com/spf13/viper"
+import (
+	"context"
+
+	"github.com/spf13/viper"
+)
+
+// ✅ Private key type - no external collisions possible
+type contextKey string
+
+const configKey contextKey = "config"
 
 type Config struct {
 	AppEnv string `mapstructure:"APP_ENV"`
@@ -17,4 +26,14 @@ func LoadConfig(path string) (config Config, err error) {
 
 	err = viper.Unmarshal(&config)
 	return
+}
+
+func WithConfig(ctx context.Context, config Config) context.Context {
+	return context.WithValue(ctx, configKey, config)
+}
+
+// GetConfig Helper function to get config from context
+func GetConfig(ctx context.Context) (Config, bool) {
+	config, ok := ctx.Value(configKey).(Config)
+	return config, ok
 }
