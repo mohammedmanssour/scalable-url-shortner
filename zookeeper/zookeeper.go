@@ -3,7 +3,9 @@ package zookeeper
 import (
 	"context"
 	"fmt"
+	"math/rand"
 	"sync"
+	"time"
 )
 
 type contextKey string
@@ -58,6 +60,31 @@ func (self *ZooKeeper) GetShared(shardId int) (*dbShard, error) {
 	}
 
 	return shard, nil
+}
+
+func (self *ZooKeeper) Select() (*dbShard, error) {
+	self.mu.RLock()
+	defer self.mu.RUnlock()
+	
+	if len(self.shards) == 0 {
+		return nil, fmt.Errorf("no shards available")
+	}
+	
+	var availableShards []*dbShard
+	for _, shard := range self.shards {
+		if shard.Conn != nil {
+			availableShards = append(availableShards, shard)
+		}
+	}
+	
+	if len(availableShards) == 0 {
+		return nil, fmt.Errorf("no connected shards available")
+	}
+	
+	r := rand.New(rand.NewSource(time.Now().UnixNano()))
+	selectedShard := availableShards[r.Intn(len(availableShards))]
+	
+	return selectedShard, nil
 }
 
 func (self *ZooKeeper) Migrate() error {
