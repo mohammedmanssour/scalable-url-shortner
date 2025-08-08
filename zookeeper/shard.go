@@ -83,7 +83,7 @@ func (self *dbShard) NewSession() (*dbr.Session, error) {
 	session := self.Conn.NewSession(nil)
 
 	// Set search_path for this session
-	_, err := session.Exec(fmt.Sprintf("SET search_path TO %s, public", self.Schema))
+	_, err := session.Exec(fmt.Sprintf("SET search_path TO %s", self.Schema))
 	if err != nil {
 		return nil, fmt.Errorf("failed to set schema %s: %w", self.Schema, err)
 	}
@@ -98,6 +98,12 @@ func (self *dbShard) IsLogicalShard() bool {
 func (self *dbShard) Migrate(migrationsPath string) error {
 	if self.Conn == nil {
 		return fmt.Errorf("shard %d is not connected", self.ID)
+	}
+
+	// Set search_path to the shard's schema before running migrations
+	_, err := self.Conn.DB.Exec(fmt.Sprintf("SET search_path TO %s", self.Schema))
+	if err != nil {
+		return fmt.Errorf("failed to set search_path for shard %d: %w", self.ID, err)
 	}
 
 	driver, err := postgres.WithInstance(self.Conn.DB, &postgres.Config{
