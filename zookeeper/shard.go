@@ -23,36 +23,36 @@ type dbShard struct {
 	Conn *dbr.Connection
 }
 
-func (self *dbShard) JDBC() (string, error) {
+func (self *dbShard) DSN() (string, error) {
 	if self.IsLogicalShard() {
 		return "", ErrLogicalShard
 	}
 
 	query := []string{
+		"sslmode=disable",
 		fmt.Sprintf("user=%s", self.Username),
-		"connectTimeout=30",
-		"charSet=UTF-8",
+		"connect_timeout=30",
 	}
 	if self.Password != "" {
 		query = append(query, fmt.Sprintf("password=%s", self.Password))
 	}
 
-	queryString := strings.Join(query, "&")
+	queryString := strings.Join(query, " ")
 
 	return fmt.Sprintf(
-		"jdbc:postgresql://%s:%d/%s?%s",
+		"host=%s port=%d dbname=%s %s",
 		self.Host, self.Port, self.Database, queryString,
 	), nil
 }
 
 func (self *dbShard) Connect() error {
-	jdbc, err := self.JDBC()
+	dsn, err := self.DSN()
 	if err != nil {
 		return err
 	}
 
 	// Open connection
-	conn, err := dbr.Open("postgres", jdbc, nil)
+	conn, err := dbr.Open("postgres", dsn, nil)
 	if err != nil {
 		return fmt.Errorf("failed to open connection to shard %d: %w", self.ID, err)
 	}
