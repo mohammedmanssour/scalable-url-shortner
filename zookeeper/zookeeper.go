@@ -1,0 +1,79 @@
+package zookeeper
+
+import (
+	"context"
+	"fmt"
+	"sync"
+)
+
+type contextKey string
+
+const zookeeperKey contextKey = "config"
+
+type ZooKeeper struct {
+	mu     sync.RWMutex
+	shards map[int]*dbShard
+}
+
+func NewZooKeeper(shardsConfigPath string) (*ZooKeeper, error) {
+	var err error
+	zooKeeper := &ZooKeeper{}
+	zooKeeper.shards, err = loadConfig(shardsConfigPath)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return zooKeeper, nil
+}
+
+func (self *ZooKeeper) Start() error {
+	for _, shard := range self.shards {
+		err := shard.Connect()
+
+		if err == nil {
+			continue
+		}
+
+		if err == RefConnection {
+			referencedDBShard, err := self.GetShared(shard.Ref)
+			if err != nil {
+				return fmt.Errorf("Could not found ref shard, error: %s", err)
+			}
+
+			shard.Conn = referencedDBShard.Conn
+			continue
+		}
+
+		return fmt.Errorf("Error connecting to shared %d, error: %s", shard.ID, err)
+	}
+
+	return nil
+}
+
+func (self *ZooKeeper) GetShared(shardId int) (*dbShard, error) {
+	shard, ok := self.shards[shardId]
+	if !ok {
+		return nil, fmt.Errorf("Shard %d not found", shardId)
+	}
+
+	return shard, nil
+}
+
+func (self *ZooKeeper) Close() {
+	self.mu.RLock()
+	defer self.mu.RLocker().Unlock()
+	for _, shard := range self.shards {
+		_ = shard.Conn.Close()
+	}
+}
+
+func WithZooKeeper(ctx context.Context, zooKeeper *ZooKeeper) context.Context {
+	return context.WithValue(ctx, zookeeperKey, zooKeeper)
+}
+
+// GetZooKeeper Helper function to get zoo keeper from context
+func GetZooKeeper(ctx context.Context) (*ZooKeeper, bool) {
+	zooKeeper, ok := ctx.Value(zookeeperKey).(*ZooKeeper)
+	return zooKeeper, ok
+}

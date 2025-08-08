@@ -1,0 +1,19 @@
+{
+  "shards": [
+    {
+      "id": 1,
+      "host": "localhost",
+      "port": 5432,
+      "database": "tinyurl",
+      "username": "postgres",
+      "password": "",
+      "schema": "public"
+    },
+    {
+      "id": 2,
+      "ref": "1",
+      "schema": "shard_2",
+      "_": "2 is Logical schema that uses the same db connection as the first shard but uses different schema"
+    }
+  ]
+}

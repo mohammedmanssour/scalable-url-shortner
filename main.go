@@ -10,6 +10,7 @@ import (
 	"github.com/SentimensRG/ctx/sigctx"
 	"mohammedmanssour.me/tinyurl/router"
 	"mohammedmanssour.me/tinyurl/utils"
+	"mohammedmanssour.me/tinyurl/zookeeper"
 )
 
 func main() {
@@ -18,8 +19,18 @@ func main() {
 		log.Fatal(err)
 	}
 
+	zooKeeper, err := zookeeper.NewZooKeeper(config.ShardsConfigPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	if err := zooKeeper.Start(); err != nil {
+		log.Fatal(err)
+	}
+	defer zooKeeper.Close()
+
 	serverCtx, stopServer := context.WithCancel(context.Background())
-	ctx := utils.WithConfig(serverCtx, config)
+	ctx := zookeeper.WithZooKeeper(utils.WithConfig(serverCtx, config), zooKeeper)
 
 	server := &http.Server{
 		Addr:    fmt.Sprintf(":%d", config.Port),

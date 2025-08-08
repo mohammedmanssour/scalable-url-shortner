@@ -12,12 +12,12 @@ type contextKey string
 const configKey contextKey = "config"
 
 type Config struct {
-	AppEnv string `mapstructure:"APP_ENV"`
-	Port   uint16 `mapstructure:"APP_PORT"`
+	AppEnv           string `mapstructure:"APP_ENV"`
+	Port             uint16 `mapstructure:"APP_PORT"`
+	ShardsConfigPath string `mapstructure:"DATABASE_CONFIG_FILE"`
 }
 
 func LoadConfig(path string) (config Config, err error) {
-	viper.AddConfigPath(path)
 	viper.SetConfigFile(".env")
 
 	if err = viper.ReadInConfig(); err != nil {
