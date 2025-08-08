@@ -2,6 +2,7 @@ package zookeeper
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/rand"
 	"sync"
@@ -129,4 +130,22 @@ func WithZooKeeper(ctx context.Context, zooKeeper *ZooKeeper) context.Context {
 func GetZooKeeper(ctx context.Context) (*ZooKeeper, bool) {
 	zooKeeper, ok := ctx.Value(zookeeperKey).(*ZooKeeper)
 	return zooKeeper, ok
+}
+
+// ExtractShardIDFromUserID extracts the shard ID from Instagram-style UUID
+func (self *ZooKeeper) ExtractShardIDFromUserID(userID int64) (int, error) {
+	if userID <= 0 {
+		return 0, errors.New("invalid user ID: must be positive")
+	}
+
+	// Shift right by 10 bits to remove sequence bits
+	// Then mask with 0x1FFF (13 bits: 2^13 - 1 = 8191)
+	shardID := (userID >> 10) & 0x1FFF
+
+	// Validate shard ID range (1-8191 for Instagram-style)
+	if shardID < 1 || shardID > 8191 {
+		return 0, fmt.Errorf("invalid shard ID: %d (must be 1-8191)", shardID)
+	}
+
+	return int(shardID), nil
 }

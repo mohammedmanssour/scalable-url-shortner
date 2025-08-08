@@ -69,3 +69,34 @@ func (service *UserService) RegisterEmailLookup(email string, userID int64, shar
 
 	return nil
 }
+
+// FindUserByEmail looks up user by email and returns user info with shard ID
+func (service *UserService) FindUserByEmail(email string) (userID int64, shardID int, err error) {
+	// Get the first physical shard for email_lookup table (public schema)
+	firstShard, err := service.zooKeeper.GetFirstPhysicalShard()
+	if err != nil {
+		return 0, 0, fmt.Errorf("failed to get first physical shard: %w", err)
+	}
+
+	// Create session (automatically uses the shard's schema which is public)
+	session, err := firstShard.NewSession()
+	if err != nil {
+		return 0, 0, fmt.Errorf("failed to create database session: %w", err)
+	}
+
+	// Look up user in email_lookup table
+	var emailLookup struct {
+		UserID  int64 `db:"user_id"`
+		ShardID int   `db:"shard_id"`
+	}
+
+	err = session.Select("user_id", "shard_id").
+		From("email_lookup").
+		Where("email = ?", email).
+		LoadOne(&emailLookup)
+	if err != nil {
+		return 0, 0, fmt.Errorf("user not found: %w", err)
+	}
+
+	return emailLookup.UserID, emailLookup.ShardID, nil
+}

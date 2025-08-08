@@ -1,0 +1,118 @@
+package auth
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"time"
+
+	"github.com/o1egl/paseto"
+	"golang.org/x/crypto/bcrypt"
+
+	"mohammedmanssour.me/tinyurl/user/models"
+	"mohammedmanssour.me/tinyurl/user/services"
+	"mohammedmanssour.me/tinyurl/zookeeper"
+)
+
+type TokenClaims struct {
+	UserID   int64     `json:"user_id"`
+	IssuedAt time.Time `json:"iat"`
+	ExpireAt time.Time `json:"exp"`
+}
+
+func CreateToken(secretKey []byte, userID int64, duration time.Duration) (string, error) {
+	now := time.Now()
+	claims := TokenClaims{
+		UserID:   userID,
+		IssuedAt: now,
+		ExpireAt: now.Add(duration),
+	}
+
+	token, err := paseto.NewV2().Encrypt(secretKey, claims, nil)
+	if err != nil {
+		return "", fmt.Errorf("failed to create token: %w", err)
+	}
+
+	return token, nil
+}
+
+func VerifyToken(secretKey []byte, token string) (*TokenClaims, error) {
+	var claims TokenClaims
+
+	err := paseto.NewV2().Decrypt(token, secretKey, &claims, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to verify token: %w", err)
+	}
+
+	if time.Now().After(claims.ExpireAt) {
+		return nil, fmt.Errorf("token has expired")
+	}
+
+	return &claims, nil
+}
+
+func HashToken(token string) string {
+	hash := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(hash[:])
+}
+
+func Attempt(ctx context.Context, email, password string) (user *models.User, shardID int, err error) {
+	// Extract zookeeper from context
+	zooKeeper, ok := zookeeper.GetZooKeeper(ctx)
+	if !ok {
+		err = fmt.Errorf("database connection not available")
+		return
+	}
+
+	userService := services.NewUserService(zooKeeper)
+
+	// Find user by email using email lookup to get user ID
+	userID, _, err := userService.FindUserByEmail(email)
+	if err != nil {
+		err = fmt.Errorf("invalid credentials")
+		return
+	}
+
+	shardID, err = zooKeeper.ExtractShardIDFromUserID(userID)
+	if err != nil {
+		return
+	}
+
+	// Get the specific shard for this user
+	shard, err := zooKeeper.GetShared(shardID)
+	if err != nil {
+		err = fmt.Errorf("failed to get user shard: %w", err)
+		return
+	}
+
+	// Create session on the user's shard
+	session, err := shard.NewSession()
+	if err != nil {
+		err = fmt.Errorf("failed to create database session: %w", err)
+		return
+	}
+
+	var dbUser models.User
+	err = session.Select("id", "name", "email", "password", "timezone", "created_at", "updated_at").
+		From("users").
+		Where("id = ?", userID).
+		LoadOne(&dbUser)
+	if err != nil {
+		err = fmt.Errorf("invalid credentials")
+		return
+	}
+
+	user = &dbUser
+
+	// Verify password using bcrypt
+	if err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err != nil {
+		err = fmt.Errorf("invalid credentials")
+		return
+	}
+
+	// Clear password from user struct before returning
+	user.Password = ""
+
+	return
+}

@@ -12,6 +12,9 @@ func Routes() chi.Router {
 
 	// User registration
 	r.Post("/register", handlers.RegisterHandler)
+	
+	// User login
+	r.Post("/login", handlers.LoginHandler)
 
 	return r
 }
