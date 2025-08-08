@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
 	"github.com/go-chi/httprate"
+	"github.com/go-chi/render"
 	"mohammedmanssour.me/tinyurl/user"
 )
 
@@ -40,6 +41,7 @@ func Router(ctx context.Context) *chi.Mux {
 	router.Use(middleware.Logger)
 	router.Use(middleware.Recoverer)
 	router.Use(middleware.RealIP)
+	router.Use(render.SetContentType(render.ContentTypeJSON))
 	router.Use(middleware.AllowContentEncoding("application/json"))
 	router.Use(middleware.RedirectSlashes)
 

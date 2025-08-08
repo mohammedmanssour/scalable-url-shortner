@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"fmt"
+	"errors"
 	"net/http"
 	"time"
 
@@ -18,22 +18,19 @@ import (
 func LoginHandler(res http.ResponseWriter, req *http.Request) {
 	loginRequest := &requests.LoginRequest{}
 	if err := render.Bind(req, loginRequest); err != nil {
-		render.Status(req, http.StatusUnprocessableEntity)
-		render.JSON(res, req, map[string]string{"error": err.Error()})
+		_ = render.Render(res, req, utils.UnprocessableEntity(err))
 		return
 	}
 
 	user, shardID, err := auth.Attempt(req.Context(), loginRequest.Email, loginRequest.Password)
 	if err != nil {
-		render.Status(req, http.StatusUnauthorized)
-		render.JSON(res, req, map[string]string{"error": "invalid credentials"})
+		_ = render.Render(res, req, utils.Unauthorized())
 		return
 	}
 
 	config, ok := utils.GetConfig(req.Context())
 	if !ok {
-		render.Status(req, http.StatusInternalServerError)
-		render.JSON(res, req, map[string]string{"error": "configuration not available"})
+		_ = render.Render(res, req, utils.InternalServerError(errors.New("configuration not available")))
 		return
 	}
 
@@ -41,30 +38,25 @@ func LoginHandler(res http.ResponseWriter, req *http.Request) {
 	secret := utils.DecodeKey(config.AppKey)
 	token, err := auth.CreateToken([]byte(secret), user.ID, tokenDuration)
 	if err != nil {
-		fmt.Println(err)
-		render.Status(req, http.StatusInternalServerError)
-		render.JSON(res, req, map[string]string{"error": "failed to create token"})
+		_ = render.Render(res, req, utils.InternalServerError(errors.New("failed to create token")))
 		return
 	}
 
 	zooKeeper, ok := zookeeper.GetZooKeeper(req.Context())
 	if !ok {
-		render.Status(req, http.StatusInternalServerError)
-		render.JSON(res, req, map[string]string{"error": "database connection not available"})
+		_ = render.Render(res, req, utils.InternalServerError(errors.New("database connection not available")))
 		return
 	}
 
 	shard, err := zooKeeper.GetShared(shardID)
 	if err != nil {
-		render.Status(req, http.StatusInternalServerError)
-		render.JSON(res, req, map[string]string{"error": "failed to get user shard"})
+		_ = render.Render(res, req, utils.InternalServerError(errors.New("failed to get user shard")))
 		return
 	}
 
 	session, err := shard.NewSession()
 	if err != nil {
-		render.Status(req, http.StatusInternalServerError)
-		render.JSON(res, req, map[string]string{"error": "failed to create database session"})
+		_ = render.Render(res, req, utils.InternalServerError(errors.New("failed to create database session")))
 		return
 	}
 
@@ -77,8 +69,7 @@ func LoginHandler(res http.ResponseWriter, req *http.Request) {
 		Values(user.ID, tokenHash, expiresAt).
 		Exec()
 	if err != nil {
-		render.Status(req, http.StatusInternalServerError)
-		render.JSON(res, req, map[string]string{"error": "failed to save token"})
+		_ = render.Render(res, req, utils.InternalServerError(errors.New("failed to save token")))
 		return
 	}
 
@@ -87,5 +78,5 @@ func LoginHandler(res http.ResponseWriter, req *http.Request) {
 		"token": token,
 	}
 
-	render.JSON(res, req, response)
+	_ = render.Render(res, req, response)
 }

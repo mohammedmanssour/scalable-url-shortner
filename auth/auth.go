@@ -12,6 +12,7 @@ import (
 
 	"mohammedmanssour.me/tinyurl/user/models"
 	"mohammedmanssour.me/tinyurl/user/services"
+	"mohammedmanssour.me/tinyurl/utils"
 	"mohammedmanssour.me/tinyurl/zookeeper"
 )
 
@@ -115,4 +116,56 @@ func Attempt(ctx context.Context, email, password string) (user *models.User, sh
 	user.Password = ""
 
 	return
+}
+
+func Check(ctx context.Context, token string) bool {
+	// Get config to extract secret key
+	config, ok := utils.GetConfig(ctx)
+	if !ok {
+		return false
+	}
+
+	// Verify token and extract claims
+	secret := utils.DecodeKey(config.AppKey)
+	claims, err := VerifyToken(secret, token)
+	if err != nil {
+		return false
+	}
+
+	// Extract zookeeper from context
+	zooKeeper, ok := zookeeper.GetZooKeeper(ctx)
+	if !ok {
+		return false
+	}
+
+	// Get shard ID from user ID
+	shardID, err := zooKeeper.ExtractShardIDFromUserID(claims.UserID)
+	if err != nil {
+		return false
+	}
+
+	// Get the specific shard for this user
+	shard, err := zooKeeper.GetShared(shardID)
+	if err != nil {
+		return false
+	}
+
+	// Create session on the user's shard
+	session, err := shard.NewSession()
+	if err != nil {
+		return false
+	}
+
+	// Check if token exists in the tokens table and is not expired
+	tokenHash := HashToken(token)
+	var count int
+	err = session.Select("COUNT(*)").
+		From("tokens").
+		Where("user_id = ? AND token_hash = ? AND expires_at > ?", claims.UserID, tokenHash, time.Now()).
+		LoadOne(&count)
+	if err != nil {
+		return false
+	}
+
+	return count > 0
 }

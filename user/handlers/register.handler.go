@@ -1,12 +1,13 @@
 package handlers
 
 import (
-	"fmt"
+	"errors"
 	"net/http"
 	"time"
 
 	"mohammedmanssour.me/tinyurl/user/requests"
 	"mohammedmanssour.me/tinyurl/user/services"
+	"mohammedmanssour.me/tinyurl/utils"
 	"mohammedmanssour.me/tinyurl/zookeeper"
 
 	"github.com/go-chi/render"
@@ -17,37 +18,31 @@ import (
 func RegisterHandler(res http.ResponseWriter, req *http.Request) {
 	registerRequest := &requests.RegisterRequest{}
 	if err := render.Bind(req, registerRequest); err != nil {
-		render.Status(req, http.StatusUnprocessableEntity)
-		render.JSON(res, req, map[string]string{"error": err.Error()})
+		_ = render.Render(res, req, utils.UnprocessableEntity(err))
 		return
 	}
 
 	zooKeeper, ok := zookeeper.GetZooKeeper(req.Context())
 	if !ok {
-		render.Status(req, http.StatusInternalServerError)
-		render.JSON(res, req, map[string]string{"error": "database connection not available"})
+		_ = render.Render(res, req, utils.InternalServerError(errors.New("database connection not available")))
 		return
 	}
 
 	shard, err := zooKeeper.Select()
 	if err != nil {
-		render.Status(req, http.StatusInternalServerError)
-		render.JSON(res, req, map[string]string{"error": "failed to select database shard"})
+		_ = render.Render(res, req, utils.InternalServerError(errors.New("failed to select database shard")))
 		return
 	}
 
 	session, err := shard.NewSession()
 	if err != nil {
-		fmt.Printf("Validation complete %s\n", err)
-		render.Status(req, http.StatusInternalServerError)
-		render.JSON(res, req, map[string]string{"error": "failed to create database session"})
+		_ = render.Render(res, req, utils.InternalServerError(errors.New("failed to create database session")))
 		return
 	}
 
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(registerRequest.Password), bcrypt.DefaultCost)
 	if err != nil {
-		render.Status(req, http.StatusInternalServerError)
-		render.JSON(res, req, map[string]string{"error": "failed to hash password"})
+		_ = render.Render(res, req, utils.InternalServerError(errors.New("failed to hash password")))
 		return
 	}
 
@@ -59,9 +54,7 @@ func RegisterHandler(res http.ResponseWriter, req *http.Request) {
 		Returning("id").
 		Load(&userID)
 	if err != nil {
-		fmt.Println(err)
-		render.Status(req, http.StatusInternalServerError)
-		render.JSON(res, req, map[string]string{"error": "failed to create user"})
+		_ = render.Render(res, req, utils.InternalServerError(errors.New("failed to create user")))
 		return
 	}
 
