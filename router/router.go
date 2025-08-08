@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
 	"github.com/go-chi/httprate"
+	"mohammedmanssour.me/tinyurl/user"
 )
 
 func WithContext(ctx context.Context) func(http.Handler) http.Handler {
@@ -42,10 +43,7 @@ func Router(ctx context.Context) *chi.Mux {
 	router.Use(middleware.AllowContentEncoding("application/json"))
 	router.Use(middleware.RedirectSlashes)
 
-	router.Get("/message", func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(10 * time.Second)
-		_, _ = w.Write([]byte("Message"))
-	})
+	router.Mount("/api", user.Routes())
 
 	return router
 }
