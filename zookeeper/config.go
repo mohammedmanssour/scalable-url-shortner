@@ -7,7 +7,7 @@ import (
 	"github.com/spf13/viper"
 )
 
-var RefConnection = errors.New("ref connection")
+var ErrLogicalShard = errors.New("Can not connect to logical shards")
 
 type config struct {
 	Shards []dbShard `mapstructure:"shards"`

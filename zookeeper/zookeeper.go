@@ -35,7 +35,7 @@ func (self *ZooKeeper) Start() error {
 			continue
 		}
 
-		if err == RefConnection {
+		if err == ErrLogicalShard {
 			referencedDBShard, err := self.GetShared(shard.Ref)
 			if err != nil {
 				return fmt.Errorf("Could not found ref shard, error: %s", err)
@@ -48,7 +48,7 @@ func (self *ZooKeeper) Start() error {
 		return fmt.Errorf("Error connecting to shared %d, error: %s", shard.ID, err)
 	}
 
-	return nil
+	return self.Migrate()
 }
 
 func (self *ZooKeeper) GetShared(shardId int) (*dbShard, error) {
@@ -58,6 +58,19 @@ func (self *ZooKeeper) GetShared(shardId int) (*dbShard, error) {
 	}
 
 	return shard, nil
+}
+
+func (self *ZooKeeper) Migrate() error {
+	self.mu.RLock()
+	defer self.mu.RUnlock()
+
+	for _, shard := range self.shards {
+		if err := shard.Migrate("./migrations"); err != nil {
+			return fmt.Errorf("failed to migrate shard %d: %w", shard.ID, err)
+		}
+	}
+
+	return nil
 }
 
 func (self *ZooKeeper) Close() {

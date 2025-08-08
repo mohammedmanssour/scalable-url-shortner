@@ -2,8 +2,12 @@ package zookeeper
 
 import (
 	"fmt"
+	"strings"
 
 	dbr "github.com/gocraft/dbr/v2"
+	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/database/postgres"
+	_ "github.com/golang-migrate/migrate/v4/source/file"
 )
 
 type dbShard struct {
@@ -19,19 +23,36 @@ type dbShard struct {
 	Conn *dbr.Connection
 }
 
-func (self *dbShard) Connect() error {
-	if self.Ref != 0 {
-		return RefConnection
+func (self *dbShard) JDBC() (string, error) {
+	if self.IsLogicalShard() {
+		return "", ErrLogicalShard
 	}
 
-	// Build connection string
-	dsn := fmt.Sprintf(
-		"host=%s port=%d user=%s password=%s dbname=%s sslmode=disable",
-		self.Host, self.Port, self.Username, self.Password, self.Database,
-	)
+	query := []string{
+		fmt.Sprintf("user=%s", self.Username),
+		"connectTimeout=30",
+		"charSet=UTF-8",
+	}
+	if self.Password != "" {
+		query = append(query, fmt.Sprintf("password=%s", self.Password))
+	}
+
+	queryString := strings.Join(query, "&")
+
+	return fmt.Sprintf(
+		"jdbc:postgresql://%s:%d/%s?%s",
+		self.Host, self.Port, self.Database, queryString,
+	), nil
+}
+
+func (self *dbShard) Connect() error {
+	jdbc, err := self.JDBC()
+	if err != nil {
+		return err
+	}
 
 	// Open connection
-	conn, err := dbr.Open("postgres", dsn, nil)
+	conn, err := dbr.Open("postgres", jdbc, nil)
 	if err != nil {
 		return fmt.Errorf("failed to open connection to shard %d: %w", self.ID, err)
 	}
@@ -52,7 +73,7 @@ func (self *dbShard) Connect() error {
 }
 
 func (self *dbShard) Close() error {
-	if self.Ref != 0 || self.Conn == nil {
+	if self.IsLogicalShard() || self.Conn == nil {
 		return nil
 	}
 	return self.Conn.Close()
@@ -68,4 +89,36 @@ func (self *dbShard) NewSession() (*dbr.Session, error) {
 	}
 
 	return session, nil
+}
+
+func (self *dbShard) IsLogicalShard() bool {
+	return self.Ref != 0
+}
+
+func (self *dbShard) Migrate(migrationsPath string) error {
+	if self.Conn == nil {
+		return fmt.Errorf("shard %d is not connected", self.ID)
+	}
+
+	driver, err := postgres.WithInstance(self.Conn.DB, &postgres.Config{
+		SchemaName: self.Schema,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to create migration driver for shard %d: %w", self.ID, err)
+	}
+
+	m, err := migrate.NewWithDatabaseInstance(
+		fmt.Sprintf("file://%s", migrationsPath),
+		"postgres",
+		driver,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to create migration instance for shard %d: %w", self.ID, err)
+	}
+
+	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
+		return fmt.Errorf("failed to run migrations for shard %d: %w", self.ID, err)
+	}
+
+	return nil
 }
