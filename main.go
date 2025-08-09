@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/SentimensRG/ctx/sigctx"
+	"mohammedmanssour.me/tinyurl/cache"
 	"mohammedmanssour.me/tinyurl/router"
 	"mohammedmanssour.me/tinyurl/utils"
 	"mohammedmanssour.me/tinyurl/zookeeper"
@@ -29,8 +30,19 @@ func main() {
 	}
 	defer zooKeeper.Close()
 
+	// Initialize Redis cache client
+	cacheClient, err := cache.NewCacheClient(config)
+	if err != nil {
+		log.Printf("Warning: Redis cache initialization failed: %v", err)
+		log.Println("Continuing without Redis cache...")
+		cacheClient = nil
+	}
+	defer cacheClient.Close()
+
 	serverCtx, stopServer := context.WithCancel(context.Background())
-	ctx := zookeeper.WithZooKeeper(utils.WithConfig(serverCtx, config), zooKeeper)
+	ctx := utils.WithConfig(serverCtx, config)
+	ctx = zookeeper.WithZooKeeper(ctx, zooKeeper)
+	ctx = cache.WithCacheClient(ctx, cacheClient)
 
 	server := &http.Server{
 		Addr:    fmt.Sprintf(":%d", config.Port),

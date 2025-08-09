@@ -18,6 +18,13 @@ type Config struct {
 	Port             uint16 `mapstructure:"APP_PORT"`
 	TokenDuration    int64  `mapstructure:"TOKEN_DURATION_IN_MINUTES"`
 	ShardsConfigPath string `mapstructure:"DATABASE_CONFIG_FILE"`
+	
+	// Redis configuration
+	RedisAddr        string `mapstructure:"REDIS_ADDR"`
+	RedisPassword    string `mapstructure:"REDIS_PASSWORD"`
+	RedisDB          int    `mapstructure:"REDIS_DB"`
+	RedisEnabled     bool   `mapstructure:"REDIS_ENABLED"`
+	RedisCacheTTL    int64  `mapstructure:"REDIS_CACHE_TTL_MINUTES"`
 }
 
 func LoadConfig(path string) (config Config, err error) {

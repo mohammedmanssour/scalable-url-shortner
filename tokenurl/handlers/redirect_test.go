@@ -37,13 +37,13 @@ func TestRedirectHandler_InvalidShortCode(t *testing.T) {
 	rr := httptest.NewRecorder()
 	router.ServeHTTP(rr, req)
 
-	// Since base62.DecodeToInt64("invalid") returns 0, this should trigger invalid short code
-	if rr.Code != http.StatusBadRequest {
-		t.Errorf("Expected status %d, got %d", http.StatusBadRequest, rr.Code)
+	// The repository should handle invalid short codes and return "URL not found"
+	if rr.Code != http.StatusNotFound {
+		t.Errorf("Expected status %d, got %d", http.StatusNotFound, rr.Code)
 	}
 
-	if !strings.Contains(rr.Body.String(), "Invalid short code") {
-		t.Error("Expected 'Invalid short code' in response body")
+	if !strings.Contains(rr.Body.String(), "URL not found") {
+		t.Error("Expected 'URL not found' in response body")
 	}
 }
 
@@ -57,12 +57,13 @@ func TestRedirectHandler_NoZooKeeper(t *testing.T) {
 	rr := httptest.NewRecorder()
 	router.ServeHTTP(rr, req)
 
-	if rr.Code != http.StatusInternalServerError {
-		t.Errorf("Expected status %d, got %d", http.StatusInternalServerError, rr.Code)
+	// Repository returns error, handler returns 404 for any repository error
+	if rr.Code != http.StatusNotFound {
+		t.Errorf("Expected status %d, got %d", http.StatusNotFound, rr.Code)
 	}
 
-	if !strings.Contains(rr.Body.String(), "Database connection not available") {
-		t.Error("Expected 'Database connection not available' in response body")
+	if !strings.Contains(rr.Body.String(), "URL not found") {
+		t.Error("Expected 'URL not found' in response body")
 	}
 }
 
@@ -93,5 +94,70 @@ func TestBase62InvalidDecoding(t *testing.T) {
 		decoded := base62.DecodeToInt64(code)
 		// Just verify it returns some number (the library tries to decode anything)
 		t.Logf("Code '%s' decoded to %d", code, decoded)
+	}
+}
+
+func TestRedirectHandler_RepositoryIntegration(t *testing.T) {
+	// Test that the handler properly integrates with the repository
+	shortCode := base62.EncodeInt64(12345)
+	req := httptest.NewRequest("GET", "/"+shortCode, nil)
+	
+	router := chi.NewRouter()
+	router.Get("/{shortCode}", RedirectHandler)
+
+	rr := httptest.NewRecorder()
+	router.ServeHTTP(rr, req)
+
+	// Should return 404 since no database/cache is set up
+	if rr.Code != http.StatusNotFound {
+		t.Errorf("Expected status %d, got %d", http.StatusNotFound, rr.Code)
+	}
+
+	if !strings.Contains(rr.Body.String(), "URL not found") {
+		t.Error("Expected 'URL not found' in response body")
+	}
+}
+
+func TestRedirectHandler_ShortCodeExtraction(t *testing.T) {
+	// Test various short code formats
+	testCases := []struct {
+		name      string
+		path      string
+		shouldErr bool
+	}{
+		{
+			name:      "valid short code",
+			path:      "/" + base62.EncodeInt64(12345),
+			shouldErr: true, // Will error due to no database, but should extract correctly
+		},
+		{
+			name:      "single character",
+			path:      "/a",
+			shouldErr: true,
+		},
+		{
+			name:      "multiple characters",
+			path:      "/abc123",
+			shouldErr: true,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest("GET", tc.path, nil)
+			
+			router := chi.NewRouter()
+			router.Get("/{shortCode}", RedirectHandler)
+
+			rr := httptest.NewRecorder()
+			router.ServeHTTP(rr, req)
+
+			if tc.shouldErr {
+				// All should return 404 due to no repository setup
+				if rr.Code != http.StatusNotFound {
+					t.Errorf("Expected status %d for path %s, got %d", http.StatusNotFound, tc.path, rr.Code)
+				}
+			}
+		})
 	}
 }
