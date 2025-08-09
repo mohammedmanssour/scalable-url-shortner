@@ -7,14 +7,10 @@ import (
 )
 
 // Routes creates and returns the user routes
-func Routes() chi.Router {
-	r := chi.NewRouter()
-
+func Routes(r chi.Router) {
 	// User registration
-	r.Post("/register", handlers.RegisterHandler)
-	
-	// User login
-	r.Post("/login", handlers.LoginHandler)
+	r.Post("/api/register", handlers.RegisterHandler)
 
-	return r
+	// User login
+	r.Post("/api/login", handlers.LoginHandler)
 }

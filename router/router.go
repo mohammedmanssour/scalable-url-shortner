@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/cors"
 	"github.com/go-chi/httprate"
 	"github.com/go-chi/render"
+	"mohammedmanssour.me/tinyurl/tokenurl"
 	"mohammedmanssour.me/tinyurl/user"
 )
 
@@ -45,7 +46,8 @@ func Router(ctx context.Context) *chi.Mux {
 	router.Use(middleware.AllowContentEncoding("application/json"))
 	router.Use(middleware.RedirectSlashes)
 
-	router.Mount("/api", user.Routes())
+	user.Routes(router)
+	tokenurl.Routes(router)
 
 	return router
 }

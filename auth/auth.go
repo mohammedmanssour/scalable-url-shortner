@@ -118,20 +118,19 @@ func Attempt(ctx context.Context, email, password string) (user *models.User, sh
 	return
 }
 
-func Check(ctx context.Context, token string) bool {
+func verifyToken(ctx context.Context, token string) (*TokenClaims, error) {
 	// Get config to extract secret key
 	config, ok := utils.GetConfig(ctx)
 	if !ok {
-		return false
+		return nil, fmt.Errorf("Can not extract config from context")
 	}
 
 	// Verify token and extract claims
 	secret := utils.DecodeKey(config.AppKey)
-	claims, err := VerifyToken(secret, token)
-	if err != nil {
-		return false
-	}
+	return VerifyToken(secret, token)
+}
 
+func isTokenValid(ctx context.Context, token string, claims *TokenClaims) bool {
 	// Extract zookeeper from context
 	zooKeeper, ok := zookeeper.GetZooKeeper(ctx)
 	if !ok {
@@ -168,4 +167,28 @@ func Check(ctx context.Context, token string) bool {
 	}
 
 	return count > 0
+}
+
+// ID get the ID of the authenticated user from token claim after it's been verified and checked against the database
+func ID(ctx context.Context, token string) int64 {
+	claims, err := verifyToken(ctx, token)
+	if err != nil {
+		return 0
+	}
+
+	if !isTokenValid(ctx, token, claims) {
+		return 0
+	}
+
+	return claims.UserID
+}
+
+// Check if token is valid and has not been revoked
+func Check(ctx context.Context, token string) bool {
+	claims, err := verifyToken(ctx, token)
+	if err != nil {
+		return false
+	}
+
+	return isTokenValid(ctx, token, claims)
 }

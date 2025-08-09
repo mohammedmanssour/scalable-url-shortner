@@ -13,6 +13,7 @@ const configKey contextKey = "config"
 
 type Config struct {
 	AppEnv           string `mapstructure:"APP_ENV"`
+	AppUrl           string `mapstructure:"APP_URL"`
 	AppKey           string `mapstructure:"APP_KEY"`
 	Port             uint16 `mapstructure:"APP_PORT"`
 	TokenDuration    int64  `mapstructure:"TOKEN_DURATION_IN_MINUTES"`

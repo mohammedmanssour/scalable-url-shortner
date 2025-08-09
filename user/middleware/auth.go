@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -9,6 +10,10 @@ import (
 
 	"github.com/go-chi/render"
 )
+
+type contextKey string
+
+const userKey contextKey = "user_id"
 
 // AuthMiddleware is a chi middleware that validates authentication tokens
 func AuthMiddleware(next http.Handler) http.Handler {
@@ -34,13 +39,21 @@ func AuthMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
+		userID := auth.ID(r.Context(), token)
 		// Validate token using auth.Check
-		if !auth.Check(r.Context(), token) {
+		if userID == 0 {
 			_ = render.Render(w, r, utils.Forbidden())
 			return
 		}
 
+		ctx := context.WithValue(r.Context(), userKey, userID)
+
 		// Token is valid, continue to next handler
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+func GetUserID(ctx context.Context) (int64, bool) {
+	userId, ok := ctx.Value(userKey).(int64)
+	return userId, ok
 }
