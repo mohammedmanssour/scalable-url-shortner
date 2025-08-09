@@ -97,7 +97,7 @@ func (req *ShortenUrlRequest) validateURLUnique(ctx context.Context) error {
 	}
 
 	// Extract shard ID from user ID
-	shardID, err := zooKeeper.ExtractShardIDFromUserID(userID)
+	shardID, err := zooKeeper.ExtractShardIDFromID(userID)
 	if err != nil {
 		return fmt.Errorf("failed to extract shard ID: %w", err)
 	}

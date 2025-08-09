@@ -39,7 +39,7 @@ func ShortenUrlHandler(res http.ResponseWriter, req *http.Request) {
 	}
 
 	// Extract shard ID from user ID
-	shardID, err := zooKeeper.ExtractShardIDFromUserID(userID)
+	shardID, err := zooKeeper.ExtractShardIDFromID(userID)
 	if err != nil {
 		_ = render.Render(res, req, utils.InternalServerError(errors.New("failed to extract shard ID")))
 		return

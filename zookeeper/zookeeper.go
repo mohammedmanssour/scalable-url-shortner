@@ -132,15 +132,15 @@ func GetZooKeeper(ctx context.Context) (*ZooKeeper, bool) {
 	return zooKeeper, ok
 }
 
-// ExtractShardIDFromUserID extracts the shard ID from Instagram-style UUID
-func (self *ZooKeeper) ExtractShardIDFromUserID(userID int64) (int, error) {
-	if userID <= 0 {
-		return 0, errors.New("invalid user ID: must be positive")
+// ExtractShardIDFromID extracts the shard ID from Instagram-style UUID
+func (self *ZooKeeper) ExtractShardIDFromID(id int64) (int, error) {
+	if id <= 0 {
+		return 0, errors.New("invalid ID: must be positive")
 	}
 
 	// Shift right by 10 bits to remove sequence bits
 	// Then mask with 0x1FFF (13 bits: 2^13 - 1 = 8191)
-	shardID := (userID >> 10) & 0x1FFF
+	shardID := (id >> 10) & 0x1FFF
 
 	// Validate shard ID range (1-8191 for Instagram-style)
 	if shardID < 1 || shardID > 8191 {

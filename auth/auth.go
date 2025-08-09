@@ -75,7 +75,7 @@ func Attempt(ctx context.Context, email, password string) (user *models.User, sh
 		return
 	}
 
-	shardID, err = zooKeeper.ExtractShardIDFromUserID(userID)
+	shardID, err = zooKeeper.ExtractShardIDFromID(userID)
 	if err != nil {
 		return
 	}
@@ -138,7 +138,7 @@ func isTokenValid(ctx context.Context, token string, claims *TokenClaims) bool {
 	}
 
 	// Get shard ID from user ID
-	shardID, err := zooKeeper.ExtractShardIDFromUserID(claims.UserID)
+	shardID, err := zooKeeper.ExtractShardIDFromID(claims.UserID)
 	if err != nil {
 		return false
 	}

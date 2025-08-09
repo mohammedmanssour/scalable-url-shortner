@@ -8,12 +8,12 @@ import (
 )
 
 // Routes creates and returns the tokenurl routes
-func Routes(r chi.Router) {
-	// r.Get("/{shortCode}", handlers.RedirectHandler)
+func Routes(router chi.Router) {
+	router.Get("/{shortCode}", handlers.RedirectHandler)
 
-	r.Group(func(r chi.Router) {
-		r.Use(middleware.AuthMiddleware)
+	router.Group(func(router chi.Router) {
+		router.Use(middleware.AuthMiddleware)
 
-		r.Post("/api/url", handlers.ShortenUrlHandler)
+		router.Post("/api/url", handlers.ShortenUrlHandler)
 	})
 }
